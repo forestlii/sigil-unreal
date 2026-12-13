@@ -14,6 +14,7 @@
 #include "SigilBulletDefinition.generated.h"
 
 class UNiagaraSystem;
+class UParticleSystem;
 class ASigilBulletInstance;
 
 /**

@@ -8,6 +8,7 @@
 
 #include "SigilGamePhaseSubsystem.generated.h"
 
+class UAbilitySystemComponent;
 class USigilGamePhaseAbility;
 
 DECLARE_DYNAMIC_DELEGATE_OneParam(FGGamePhaseDynamicDelegate, const USigilGamePhaseAbility*, Phase);

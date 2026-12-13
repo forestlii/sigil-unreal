@@ -28,6 +28,7 @@ public class SigilCombat : ModuleRules
 				"NetCore",
 				"Engine",
 				"Niagara",
+				"CascadeRuntime",
 				"AIModule",
 				"DeveloperSettings"
 			}

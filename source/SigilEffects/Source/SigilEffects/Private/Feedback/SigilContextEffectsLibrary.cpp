@@ -3,6 +3,7 @@
 
 #include "Feedback/SigilContextEffectsLibrary.h"
 #include "NiagaraSystem.h"
+#include "Particles/ParticleSystem.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ObjectSaveContext.h"
 

@@ -1603,7 +1603,7 @@ void USigilAnimLayer_States_DefaultLocomotion::Pivot_StateRelevant_Implementatio
 {
 	PivotState.InitialDirection = GetParent()->LocomotionState.LocalVelocityDirection;
 
-	UE_LOG(LogSigilMovement, VeryVerbose, TEXT("Pivot_StateRelevant selected direction:%d"), PivotState.InitialDirection);
+	UE_LOG(LogSigilMovement, VeryVerbose, TEXT("Pivot_StateRelevant selected direction:%d"), static_cast<int32>(PivotState.InitialDirection));
 }
 
 void USigilAnimLayer_States_DefaultLocomotion::Pivot_StateUpdate_Implementation(FAnimUpdateContext& Context, FAnimNodeReference& Node)
