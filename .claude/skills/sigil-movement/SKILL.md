@@ -5,12 +5,12 @@ description: 在接入、修改或排查 SigilMovement 的运行时初始化、�
 
 # Sigil 移动与动画配套
 
-源码核对基线：9ffca225f3313e93932cadb1ecd56ec7e7fd7ea2。
-以下是静态源码事实；目标版本不同须重新核对，不代表运行验证通过。
+2026-12-25 静态核对依据为下列源码及 Sigil 的 source 目录树 8b4af93146e7e6c5471d6a7a5fd6117ffc61f5cf。
+以所在仓库的实际锁定版本为准。使用前核对涉及的模块差异，运行结果另查对应版本的实测证据。
 
 ## 来源与读取入口
 
-模块根：source/SigilMovement/Source/SigilMovement/。
+source/ 从 Sigil 仓根解析。其余源码路径相对模块根，模块根为 source/SigilMovement/Source/SigilMovement/。
 
 - Public/SigilCharacterMovementSystemComponent.h 与对应 Private 实现。
 - Public/SigilMovementSystemComponent.h 与对应 Private 实现。
@@ -33,10 +33,16 @@ description: 在接入、修改或排查 SigilMovement 的运行时初始化、�
   EndPlay 移除对应绑定并清除运行激活状态。
 - SigilMovement 持有旋转控制权时，BeginPlay 检查
   Pawn 的 Controller Rotation 设置未同时启用。
-- RefreshMovementState 不再因 MovementState 等于 DesiredMovementState 提前返回；
-  实际档位按 LocomotionState.Speed 持续解析，不改写 Desired。
-  Tick 刷新路径不再调用 ApplyMovementSetting，期望档位的移动参数由
-  SetDesiredMovement 与 MovementSet/ControlSetting 切换负责。
+- RefreshMovementState 在期望档位有效时依速度解析实际档位。角色关闭移动参数刷新后，
+  权威端的速度曲线命中有效索引时，Tick 可调用 SetDesiredMovement。当前档位缺失且设置列表非空时
+  可回退到最后一档。档位发生变化且网络角色满足条件时，SetDesiredMovement 会调用 ApplyMovementSetting。
+  见 Private/SigilCharacterMovementSystemComponent.cpp 第 364–366、601–614 行与
+  Private/SigilMovementSystemComponent.cpp 第 575–605、651–663、739–772 行。
+- 运动集标签见 Private/Utility/SigilMovementTags.cpp 第 27–35 行。运动集未选或定义为空时，
+  匹配失败记 Verbose。两者具备却找不到匹配项记 Error，见 Private/SigilMovementSystemComponent.cpp 第 494–545 行。
+- 动画层在 ApplySetting 前记录本次设置。线程安全路径调用 GetPoseSearchDatabasesChooserFromLayer，
+  从 GetAppliedSetting 返回的设置取首个非空选择表，缺失时返回空。
+  见 Private/Locomotions/SigilMainAnimInstance.cpp 第 454–460 行、Private/Utility/SigilUtility.cpp 第 197–224 行。
 - SigilSecondaryAnimInstance 直接继承 UAnimInstance，不继承或注册 MainAnimInstance。
   Game Thread 从同 Pawn 的 SigilMovementSystemComponent 拷贝 MovementSet、MovementState、
   LocomotionMode、RotationMode、OverlayMode、输入方向、Tags、LocomotionState 与 ViewState；
@@ -44,7 +50,7 @@ description: 在接入、修改或排查 SigilMovement 的运行时初始化、�
   缺 Owner 或组件时重置为空快照，只记录一次警告。
   来源：source/SigilMovement/MD/devlog/decisions.md。
 
-## 攀爬翻越检测（Traversal，核对基线 0f1212d52635de5f0da3db1ff8a1fdd720e44827）
+## 攀爬翻越检测（Traversal）
 
 入口：Public/Traversal/ 下 SigilTraversalTypes.h、SigilTraversableInterface.h、SigilTraversalLibrary.h、
 SigilTraversalLedgeComponent.h 及对应 Private 实现；测试在 Private/Tests/SigilTraversalTest.cpp。
@@ -56,7 +62,7 @@ SigilTraversalLedgeComponent.h 及对应 Private 实现；测试在 Private/Test
 - CheckTraversal 走 ECC_Visibility。前探胶囊与角色胶囊分开传（FSigilTraversalCheckInputs 的 Trace* 与 Capsule*）；
   前探碰到不可攀物会忽略它再探，最多 4 次，且只接受距第一个阻挡物 TraversableSearchDepth 以内的可攀物；空间检查只忽略角色自身。
 - ClassifyAction 是四行判定表加高度上限，阈值全在 FSigilTraversalRules，除 CheckTraversal 外都是纯函数，可无世界单测。
-- 未做：规则数据资产与动画选择、网络同步。Host 未构建；测试在消费项目 ProjectSpecter 内运行通过。
+- 判定测试查 Private/Tests/SigilTraversalTest.cpp。角色移动、动画选择、网络同步与真实关卡通过性须分别验证。
 
 ## 处理当前任务
 

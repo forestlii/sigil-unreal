@@ -5,16 +5,19 @@ description: 在接入、修改或排查 SigilEffects 的上下文标签选效�
 
 # Sigil 上下文效果
 
-源码核对基线：9ffca225f3313e93932cadb1ecd56ec7e7fd7ea2。
-以下是静态源码事实；目标版本不同须重新核对，不代表运行验证通过。
+2026-12-25 静态核对依据为下列源码及 Sigil 的 source 目录树 8b4af93146e7e6c5471d6a7a5fd6117ffc61f5cf。
+以所在仓库的实际锁定版本为准。使用前核对涉及的模块差异，运行结果另查对应版本的实测证据。
 
 ## 来源与读取入口
 
-模块根：source/SigilEffects/Source/SigilEffects/。
+source/ 从 Sigil 仓根解析。其余源码路径相对模块根，模块根为 source/SigilEffects/Source/SigilEffects/。
 
 - Public/Feedback/SigilContextEffectsSubsystem.h 与对应 Private 实现。
 - Public/Feedback/SigilContextEffectsLibrary.h 与对应 Private 实现。
-- 动画通知入口：Public/Feedback/SigilAnimNotify_ContextEffects.h。
+- 动画通知入口为 Public/Feedback/SigilAnimNotify_ContextEffects.h。
+- SigilEffects.Build.cs 第 41–42 行私有依赖 Niagara、CascadeRuntime。
+  source/SigilEffects/SigilEffects.uplugin 第 23、27 行声明 Niagara、Cascade。
+  Private/Feedback/SigilContextEffectsLibrary.cpp 第 6、106–108 行处理 UParticleSystem 类型。
 
 ## 已核实的接口约束
 

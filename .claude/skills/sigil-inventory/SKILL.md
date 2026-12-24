@@ -5,12 +5,12 @@ description: 在接入、修改或排查 SigilInventory 的物品定义与 Fragm
 
 # Sigil 物品与容器
 
-源码核对基线：9ffca225f3313e93932cadb1ecd56ec7e7fd7ea2。
-以下是静态源码事实；目标版本不同须重新核对，不代表运行验证通过。
+2026-12-25 静态核对依据为下列源码及 Sigil 的 source 目录树 8b4af93146e7e6c5471d6a7a5fd6117ffc61f5cf。
+以所在仓库的实际锁定版本为准。使用前核对涉及的模块差异，运行结果另查对应版本的实测证据。
 
 ## 来源与读取入口
 
-模块根：source/SigilInventory/Source/SigilInventory/。
+source/ 从 Sigil 仓根解析。其余源码路径相对模块根，模块根为 source/SigilInventory/Source/SigilInventory/。
 
 - Public/SigilInventoryFactory.h 与 Private/SigilInventoryFactory.cpp。
 - Public/SigilInventorySystemComponent.h 与对应 Private 实现。
@@ -35,8 +35,10 @@ description: 在接入、修改或排查 SigilInventory 的物品定义与 Fragm
   EquipmentLifecycleRevision 与按分组的 GroupChangeIds 处理同步回调重入：
   清理期间禁止创建新装备，旧切换只认自己的代号。
   修改装备卸下或切换时同时追踪这些保护。
-- 按定义移除物品的数量与停止条件在 88980af 修正；
-  涉及数量逻辑时重读 SigilInventorySystemComponent 实现，不沿用旧行为。
+- RemoveItemByDefinition 按剩余需求逐叠移除，按实际移除量累计，查不到有效堆叠或没有进展即停。
+  见 Private/SigilInventorySystemComponent.cpp 第 273–307 行。
+- 初始化装备前设置有效 TargetCollectionTag。初始化后 SetTargetCollectionTag 拒绝修改并返回 false。
+  见 Private/Equipping/SigilEquipmentSystemComponent.cpp 第 596–600、675–687 行。
 
 ## 处理当前任务
 

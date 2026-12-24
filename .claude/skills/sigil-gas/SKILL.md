@@ -5,12 +5,12 @@ description: 在接入、修改或排查 SigilGas 的 ASC 初始化、能力授�
 
 # Sigil GAS 框架
 
-源码核对基线：9ffca225f3313e93932cadb1ecd56ec7e7fd7ea2。
-以下是静态源码事实；目标版本不同须重新核对，不代表运行验证通过。
+2026-12-25 静态核对依据为下列源码及 Sigil 的 source 目录树 8b4af93146e7e6c5471d6a7a5fd6117ffc61f5cf。
+以所在仓库的实际锁定版本为准。使用前核对涉及的模块差异，运行结果另查对应版本的实测证据。
 
 ## 来源与读取入口
 
-模块根：source/SigilGas/Source/SigilGas/。
+source/ 从 Sigil 仓根解析。其余源码路径相对模块根，模块根为 source/SigilGas/Source/SigilGas/。
 
 - Public/SigilAbilitySystemComponent.h 与对应 Private 实现。
 - Public/Abilities/SigilAbilitySet.h 与 Private/Abilities/SigilAbilitySet.cpp。
@@ -26,7 +26,10 @@ description: 在接入、修改或排查 SigilGas 的 ASC 初始化、能力授�
 - TakeFromAbilitySystem 按保存的句柄撤销能力、效果及属性集，
   然后清空句柄记录。
 - GameplayAbility 的激活检查在 bRequireSourceObjectActive 开启时，
-  调用 AbilitySource 活跃判定，并在拒绝时处理失败标签。
+  调用 AbilitySource 活跃判定。若拒绝且传入结果标签容器，添加 SourceObjectInactive。
+  见 Private/Abilities/SigilGameplayAbility.cpp 第 223–233 行。
+- Missing.AbilityAction、Missing.AttackInstigator、Missing.MovementInput 及特性 MovementCancellable
+  的定义见 Private/SigilGasTags.cpp 第 14–24 行。实际触发条件查调用点。
 
 ## 处理当前任务
 

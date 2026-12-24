@@ -5,12 +5,12 @@ description: 在修改或排查 SigilCombat 的攻击请求与结果、CombatFlo
 
 # Sigil 战斗机制
 
-源码核对基线：9ffca225f3313e93932cadb1ecd56ec7e7fd7ea2。
-以下是静态源码事实；目标版本不同须重新核对，不代表运行验证通过。
+2026-12-25 静态核对依据为下列源码及 Sigil 的 source 目录树 8b4af93146e7e6c5471d6a7a5fd6117ffc61f5cf。
+以所在仓库的实际锁定版本为准。使用前核对涉及的模块差异，运行结果另查对应版本的实测证据。
 
 ## 来源与读取入口
 
-模块根：source/SigilCombat/Source/SigilCombat/。
+source/ 从 Sigil 仓根解析。其余源码路径相对模块根，模块根为 source/SigilCombat/Source/SigilCombat/。
 
 - Public/SigilCombatSystemComponent.h 与对应 Private 实现。
 - Public/CombatFlow/SigilCombatFlow.h 与对应 Private 实现。
@@ -19,7 +19,9 @@ description: 在修改或排查 SigilCombat 的攻击请求与结果、CombatFlo
 - 目标与武器任务分别读取
   Public/Targeting/SigilTargetingSystemComponent.h、
   Public/Weapon/SigilWeaponActor.h 及对应实现。
-- 依赖来源：SigilCombat.Build.cs；本模块依赖 SigilGas。
+- SigilCombat.Build.cs 第 18、30–31 行公开依赖 SigilGas，私有依赖包括 Niagara、CascadeRuntime。
+  source/SigilCombat/SigilCombat.uplugin 第 43、47 行声明 Niagara、Cascade。
+  子弹定义的 UParticleSystem 前置声明见 Public/Bullet/SigilBulletDefinition.h 第 17 行。
 
 ## 已核实的接口约束
 

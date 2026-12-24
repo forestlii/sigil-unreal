@@ -3,11 +3,11 @@
 ## 项目概览
 
 Sigil Unreal 是通用 UE C++ 源码插件仓；游戏专有规则和集成约束由消费项目维护。
-当前工程声明 UE 5.8，插件声明不包含内容资产。
-
-初始化事实依据：commit 845ba842b674c836cab7993f72be74d9bc78189d
-的 README.md、Host/Host.uproject、source 下的插件清单和模块文件。
-后续任务必须重新核对实际分支、HEAD 和未提交修改，不把初始化快照当作当前状态。
+插件声明和依赖按仓库内 source/*/*.uplugin 与各模块 Build.cs 读取。
+本次核对的 12 份插件描述符 EngineVersion 为 5.9.0，均不含内容资产。
+Host/Host.uproject 第 3 行的 EngineAssociation 为 5.8，仅描述测试宿主的关联。
+运行前核对消费项目锁、实际引擎和目标分支，声明值不能证明编译或加载成功。
+来源为 2026-12-25 对 Sigil source 树 8b4af93146e7e6c5471d6a7a5fd6117ffc61f5cf 及 Host 清单的静态核查。
 
 本文件是 Claude/Codex 共用规则入口；具体框架知识由获批的项目 Skill 按需提供。
 
@@ -47,14 +47,8 @@ junction 描述与 Host 清单不同。按实际清单判断结构，不自动�
 引擎绝对路径、本机工具链及完整测试启动参数尚未核验。
 实际执行前确认路径、目标、验证范围和授权。
 
-2026-09-14 初始化与拆解任务不运行引擎、安装业务依赖、构建、
-测试或格式化。后续验证按任务授权执行，并记录命令、commit、
-退出状态和证据位置。未运行项写“未验证”，不能用编译结果代替
-PIE、联网、Cook、打包运行或消费项目验收。
-
-2026-09-16 在消费项目 ProjectSpecter（gitlink 9ffca22）中，全部 12 个插件随
-ProjectSpecterEditor Win64 Development 编译通过并在编辑器加载；
-Host 本身未构建，Automation 未运行。
+验证记录写明命令、实际版本、执行项、退出状态、证据位置和未验证项。
+编译、插件加载、Host 测试、消费项目验收和打包分别记录。
 
 ## 开发流程
 
@@ -67,10 +61,6 @@ Host 本身未构建，Automation 未运行。
    遇到同文件冲突先报告，不切分支、清理或覆盖来消除冲突。
 5. 验证与交付：仅运行获准检查，写后回读；报告实际结果及未验证项。
    Git 提交与推送按本仓任务的明确授权处理。
-
-2026-09-14 初始化按 bootstrap-project-workflow 执行：先审核两个完整入口，
-获准后写入，再单独审核 Skill 候选，不混写业务 Skill。
-来源：Likeon，2026-09-14 的工作台接入任务指令。
 
 ## 项目约束
 
@@ -94,7 +84,7 @@ docs/ONBOARD-LAPTOP.md 与 docs/WORKFLOWS.md；不得假定自动发现兄弟目
 
 ## 项目 Skill
 
-现有 13 个项目 Skill（2026-09-15 获批，441ecce 合入 main），覆盖全部 12 个插件，
+现有 13 个项目 Skill（Likeon 于 2026-09-15 批准），覆盖全部 12 个插件，
 SigilNarrative 拆为 runtime 与 authoring：
 sigil-input、sigil-gas、sigil-combat、sigil-inventory、sigil-arsenal、sigil-movement、
 sigil-camera、sigil-effects、sigil-interaction、sigil-ui、sigil-save、
@@ -111,3 +101,21 @@ sigil-narrative-runtime、sigil-narrative-authoring。
 位置为 .claude/skills/<name>/SKILL.md。
 description 必须支持按任务选择；只加载当前任务匹配的 Skill。
 辅助文件确有必要再提议。修改共同入口必须单列范围，不随 Skill 写入。
+
+### Claude Code / Codex 共用 Skill 接入
+
+- `.claude/skills/<name>/SKILL.md` 是共用正文；`.agents/skills/<name>/SKILL.md`
+  仅保留同名、同描述、相对链接和读取要求，供 Codex 发现，不另存业务规范。
+- 选择 Skill 后完整读取共用正文；相对引用按原文所在目录解析，原文明示仓库根或模块根时遵从该基准。
+- 正文变化只更新正文或既有引用文档；名称、触发描述或源路径变化时，在同一交付中同步薄入口。
+  新增独立模块沿用上文审核流程，准确文件清单同时列正文与入口。
+- 实质修改在已有任务记录或 devlog 留下修改、原因、验证和遗留事项；模块接口、配置、
+  制作方法或验收变化时检查对应 Skill 及引用文档。不为每次修改新增 Skill。
+- 事实性知识回写在当前授权范围内完成；共同方法、模块边界及审批规则的变更仍按既有审核要求处理。
+- 独立工作区或新会话先核对实际规范版本；聊天、全局 Skill 更新不会自动同步项目文件或其他工作区。
+  缺失、冲突或断链须报告，不生成替代正文。
+- 每个事实只保留当前生效的说明。变更时替换失效段落，连同标题、步骤、示例和待办一起核对。
+  历史差异查版本库和原始证据。证据冲突时标明未知及核对入口，停止使用存在冲突的结论。
+  同一次交付说明受影响的 Skill、依据和验证，或给出无需更改的原因。
+
+来源为 Likeon 2026-09-21 的共用接入要求、2026-12-25 的当前版本要求，以及 bootstrap-project-workflow 的 references/shared-skills.md。

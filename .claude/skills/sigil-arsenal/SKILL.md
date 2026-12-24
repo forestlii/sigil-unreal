@@ -5,12 +5,12 @@ description: 在修改或排查 SigilArsenal 的武器装备与能力授予、�
 
 # Sigil 武器装备连接
 
-源码核对基线：9ffca225f3313e93932cadb1ecd56ec7e7fd7ea2。
-以下是静态源码事实；目标版本不同须重新核对，不代表运行验证通过。
+2026-12-25 静态核对依据为下列源码及 Sigil 的 source 目录树 8b4af93146e7e6c5471d6a7a5fd6117ffc61f5cf。
+以所在仓库的实际锁定版本为准。使用前核对涉及的模块差异，运行结果另查对应版本的实测证据。
 
 ## 来源与读取入口
 
-模块根：source/SigilArsenal/Source/SigilArsenal/。
+source/ 从 Sigil 仓根解析。其余源码路径相对模块根，模块根为 source/SigilArsenal/Source/SigilArsenal/。
 
 - Public/Fragments/SigilItemFragment_WeaponLoadout.h。
 - Private/Equipping/SigilWeaponEquipmentInstance.cpp。

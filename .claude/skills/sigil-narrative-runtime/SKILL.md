@@ -5,12 +5,12 @@ description: 在接入、修改或排查 SigilNarrative 的对话会话、Quest/
 
 # Sigil 叙事运行时
 
-源码核对基线：9ffca225f3313e93932cadb1ecd56ec7e7fd7ea2。
-以下是静态源码事实；目标版本不同须重新核对，不代表运行验证通过。
+2026-12-25 静态核对依据为下列源码及 Sigil 的 source 目录树 8b4af93146e7e6c5471d6a7a5fd6117ffc61f5cf。
+以所在仓库的实际锁定版本为准。使用前核对涉及的模块差异，运行结果另查对应版本的实测证据。
 
 ## 来源与读取入口
 
-模块根：source/SigilNarrative/Source/SigilNarrative/。
+source/ 从 Sigil 仓根解析。其余源码路径相对模块根，模块根为 source/SigilNarrative/Source/SigilNarrative/。
 
 - Public/SigilNarrativeSubsystem.h 与 Private/SigilNarrativeSubsystem.cpp。
 - Public/SigilDialogueSession.h 与 Private/SigilDialogueSession.cpp。
@@ -25,6 +25,9 @@ description: 在接入、修改或排查 SigilNarrative 的对话会话、Quest/
 
 - DialogueSession 的 Start、Advance 等入口检查会话或回调状态；
   回调分发与 Subsystem 的 Begin/EndDialogueCallbackDispatch 配合。
+- ResolveLineSeconds 在 Default、WhenVoiceEnds 下优先使用调用方传入的正配音秒数，否则采用阅读时间。
+  AfterReadingTime 强制按阅读时间计算，空白文本为 0。AfterSeconds 将指定秒数下限设为 0。
+  配音播放和推进由调用方处理。见 Public/SigilDialogueAsset.h 第 85–94、123–134 行及 Private/SigilDialogueAsset.cpp 第 130–157 行。
 - PresentationHost 接口的默认 CanBegin/Begin 返回 false；
   消费项目需要提供实际演出宿主。
 - Subsystem 负责登记宿主并调用演出协议；
