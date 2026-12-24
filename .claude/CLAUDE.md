@@ -119,3 +119,12 @@ description 必须支持按任务选择；只加载当前任务匹配的 Skill�
   同一次交付说明受影响的 Skill、依据和验证，或给出无需更改的原因。
 
 来源为 Likeon 2026-09-21 的共用接入要求、2026-12-25 的当前版本要求，以及 bootstrap-project-workflow 的 references/shared-skills.md。
+
+## Skill 检查与提交
+
+Likeon 2026-12-25 批准日常与提交前检查。以下命令从独立仓根执行，使用 Python 3.10 或以上和 PyYAML 6.0.3。若当前解释器缺少依赖，可用 `python -m pip install --only-binary=:all: --no-deps --target Saved/SkillChecks/packages PyYAML==6.0.3` 准备项目内依赖。
+
+1. 涉及模块行为、接口、验收或知识时，执行 `python -B scripts/skills/skill_gate.py`，对照实际目标文件和调用方，现行说明只保留有效版本。
+2. 提交前运行 `python -B scripts/skills/skill_gate.py --staged`，检查对象为 Git 暂存区。删除和改名也要复核。不能借用暂存区外的修正。检查器自身有修改时先确保运行的脚本与暂存内容相同。
+3. 退出码 1 表示确定错误或检查未完成，修正后重查。退出码 2 表示待独立复核，在暂存区外的 UTF-8 任务记录中复制输出的整行 `Skill-Review <摘要>`，每个候选单列 `- 模块名 | 已更新或无需更新的结论、源码位置与证据`。workflow 表示共同规则和检查工具，unmapped 表示须先明确责任模块。保留复核者、日期和证据。执行 `python -B scripts/skills/skill_gate.py --staged --review <记录路径>`，内容改变后重查。
+4. 通过检查才按授权提交，提交信息保留结论与依据。工具只核对记录与差异的对应关系，独立复核者判断内容是否充分。命令不写源码，不注册 Git 钩子，不自动发布。入口变更后在独立检出目录复查并刷新 Codex 发现，抽取一项读到实际源码。回归执行 `python -B -m unittest discover -s scripts/skills -p "test_*.py"`。

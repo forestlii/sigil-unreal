@@ -5,8 +5,8 @@ description: 在修改或排查 SigilArsenal 的武器装备与能力授予、�
 
 # Sigil 武器装备连接
 
-2026-12-25 静态核对依据为下列源码及 Sigil 的 source 目录树 8b4af93146e7e6c5471d6a7a5fd6117ffc61f5cf。
-以所在仓库的实际锁定版本为准。使用前核对涉及的模块差异，运行结果另查对应版本的实测证据。
+2026-12-25 对照下列模块源码核查。独立开发按目标 Git 修订及差异核对，消费项目按其版本锁核对。
+以下为源码行为，运行结果另查对应版本的实测记录。
 
 ## 来源与读取入口
 
@@ -30,7 +30,7 @@ source/ 从 Sigil 仓根解析。其余源码路径相对模块根，模块根�
 - FireCadence 使用 InstancedPerActor、LocalOnly，
   并要求来源处于活跃状态；它是本地节奏控制。
 - 单发能力按能力类和 SourceWeapon 查找；
-  通过 BatchRPCTryActivateAbility(handle, false) 激活，
+  通过 BatchRPCTryActivateAbility(ShotHandle, false) 激活，
   单发能力自己负责 Commit 和 End。
 - FireCadence 使用激活序号处理回调重入及延迟 End；
   结束时清理 Timer 和来源状态委托。

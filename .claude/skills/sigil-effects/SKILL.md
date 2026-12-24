@@ -5,8 +5,8 @@ description: 在接入、修改或排查 SigilEffects 的上下文标签选效�
 
 # Sigil 上下文效果
 
-2026-12-25 静态核对依据为下列源码及 Sigil 的 source 目录树 8b4af93146e7e6c5471d6a7a5fd6117ffc61f5cf。
-以所在仓库的实际锁定版本为准。使用前核对涉及的模块差异，运行结果另查对应版本的实测证据。
+2026-12-25 对照下列模块源码核查。独立开发按目标 Git 修订及差异核对，消费项目按其版本锁核对。
+以下为源码行为，运行结果另查对应版本的实测记录。
 
 ## 来源与读取入口
 
@@ -30,7 +30,7 @@ source/ 从 Sigil 仓根解析。其余源码路径相对模块根，模块根�
 - Subsystem 的库加载路径包含 LoadSynchronous；
   当前实现不能描述成完整异步加载。
 - Subsystem 提供 SurfaceType 到 Context 的映射，
-  并通过 ActorEffectsMap 维护 Actor 关联的效果库。
+  通过 ActiveActorEffectsMap 维护 Actor 关联的效果库，见 Private/Feedback/SigilContextEffectsSubsystem.cpp 第 130、276、288 行。
 - UnloadAndRemoveContextEffectsLibraries 移除 Actor 的库映射；
   这不能证明所有资源或已生成效果实例立即释放。
 

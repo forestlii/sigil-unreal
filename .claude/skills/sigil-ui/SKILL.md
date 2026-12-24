@@ -5,8 +5,8 @@ description: 在接入、修改或排查 SigilUI 的 GameUIPolicy、玩家布局
 
 # Sigil UI 基础设施
 
-2026-12-25 静态核对依据为下列源码及 Sigil 的 source 目录树 8b4af93146e7e6c5471d6a7a5fd6117ffc61f5cf。
-以所在仓库的实际锁定版本为准。使用前核对涉及的模块差异，运行结果另查对应版本的实测证据。
+2026-12-25 对照下列模块源码核查。独立开发按目标 Git 修订及差异核对，消费项目按其版本锁核对。
+以下为源码行为，运行结果另查对应版本的实测记录。
 
 ## 来源与读取入口
 
@@ -28,8 +28,8 @@ source/ 从 Sigil 仓根解析。其余源码路径相对模块根，模块根�
   将显式 LocalPlayer 交给 CurrentPolicy。
 - RegisterUIContextForPlayer 成功后生成包含 LocalPlayer
   和 ContextClass 的绑定句柄。
-- UnregisterUIContextForPlayer 按该句柄移除 Context，
-  随后清空句柄中的玩家和类引用。
+- UnregisterUIContextForPlayer 仅在句柄中的 LocalPlayer、ContextClass 和 CurrentPolicy 都存在时，
+  调用 RemoveContext 并清空句柄中的玩家和类引用。缺少任一条件会保留句柄，见 Private/UI/SigilGameUISubsystem.cpp 第 210–218 行。
 - 玩家加入、移除和销毁通过对应通知交给 Policy。
 
 ## 处理当前任务

@@ -5,8 +5,8 @@ description: 在接入、修改或排查 SigilCamera 的相机组件、CameraMod
 
 # Sigil 相机模式
 
-2026-12-25 静态核对依据为下列源码及 Sigil 的 source 目录树 8b4af93146e7e6c5471d6a7a5fd6117ffc61f5cf。
-以所在仓库的实际锁定版本为准。使用前核对涉及的模块差异，运行结果另查对应版本的实测证据。
+2026-12-25 对照下列模块源码核查。独立开发按目标 Git 修订及差异核对，消费项目按其版本锁核对。
+以下为源码行为，运行结果另查对应版本的实测记录。
 
 ## 来源与读取入口
 
@@ -21,7 +21,8 @@ source/ 从 Sigil 仓根解析。其余源码路径相对模块根，模块根�
 
 - ModeStack 的 GetCameraModeInstance 按模式类复用实例。
 - PushCameraMode 对已经位于栈顶的模式直接返回；
-  已在栈内的模式会移动到栈顶，并保留计算出的既有混合贡献。
+  已在栈内的模式会移动到栈顶。仅在混合时间大于 0 且移除该模式后栈中仍有其他模式时，
+  才以原有混合贡献作为初始权重（新模式为 0）。否则直接取 1。见 Private/SigilCameraModeStack.cpp 第 59–112 行。
 - PushCameraMode 将栈底权重设为 1；
   新进入栈的模式触发 OnActivation。
 - ActivateStack 和 DeactivateStack 将状态变化通知栈内模式。

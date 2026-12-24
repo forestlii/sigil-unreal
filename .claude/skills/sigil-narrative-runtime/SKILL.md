@@ -5,8 +5,8 @@ description: 在接入、修改或排查 SigilNarrative 的对话会话、Quest/
 
 # Sigil 叙事运行时
 
-2026-12-25 静态核对依据为下列源码及 Sigil 的 source 目录树 8b4af93146e7e6c5471d6a7a5fd6117ffc61f5cf。
-以所在仓库的实际锁定版本为准。使用前核对涉及的模块差异，运行结果另查对应版本的实测证据。
+2026-12-25 对照下列模块源码核查。独立开发按目标 Git 修订及差异核对，消费项目按其版本锁核对。
+以下为源码行为，运行结果另查对应版本的实测记录。
 
 ## 来源与读取入口
 
@@ -32,7 +32,7 @@ source/ 从 Sigil 仓根解析。其余源码路径相对模块根，模块根�
   消费项目需要提供实际演出宿主。
 - Subsystem 负责登记宿主并调用演出协议；
   通用接口本身不包含游戏 LevelSequence 实现。
-- Snapshot 实现的 SchemaVersion 当前为 1。
+- 快照版本以 Private/SigilNarrativeSnapshot.cpp 中的 SnapshotSchemaVersion 为准。导入与导出须使用同一约定。
 - ImportSnapshotJson 检查回调状态、Catalog、JSON Schema
   以及引用的 Quest/Story 定义；成功路径最后替换
   Flags、QuestStates 和 StoryStates。
