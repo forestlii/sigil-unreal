@@ -90,11 +90,14 @@ void USigilGameUIFunctionLibrary::PopContentFromUILayer_ForPlayer(const APlayerC
 	{
 		const TArray<UCommonActivatableWidget*>& List = Layer->GetWidgetList();
 
-		int32 MinIdx = RemainNum >= 1 ? RemainNum - 1 : 0;
+		// RemainNum 是保留数量，非最后一个保留元素的下标。快照避免回调重入使下标失效。
+		const int32 MinIdx = FMath::Max(0, RemainNum);
+		TArray<TWeakObjectPtr<UCommonActivatableWidget>> Pending;
+		for (int32 i = List.Num() - 1; i >= MinIdx; --i) Pending.Add(List[i]);
 
-		for (int32 i = List.Num() - 1; i >= MinIdx; i--)
+		for (const auto& Weak : Pending)
 		{
-			Layer->RemoveWidget(*List[i]);
+			if (Weak.IsValid() && List.Num() > MinIdx && List.Last() == Weak.Get()) Layer->RemoveWidget(*Weak.Get());
 		}
 	}
 }

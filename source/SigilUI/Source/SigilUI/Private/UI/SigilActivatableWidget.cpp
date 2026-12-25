@@ -15,6 +15,8 @@ USigilActivatableWidget::USigilActivatableWidget(const FObjectInitializer& Objec
 
 void USigilActivatableWidget::SetIsBackHandler(bool bNewState)
 {
+	// 原生绑定由 CommonUI 在 NativeConstruct 读取。构造前设置，避免重复注册返回键。
+	bIsBackHandler = bNewState;
 }
 
 TOptional<FUIInputConfig> USigilActivatableWidget::GetDesiredInputConfig() const

@@ -34,7 +34,7 @@ Modal 的定义方式是**拿类默认值当数据**：蓝图继承 `USigilModal
 
 - **`USigilUIAction`**（`Abstract, Const, EditInlineNew, DefaultToInstanced`）—— 一条操作：`DisplayName`、`ActionID`、`InputActionData`（CommonUI 行）、`bShouldDisplayInActionBar`，以及可选确认（`bRequiresConfirmation` + `ConfirmationModalClass`）。重写 `IsCompatibleInternal` / `CanInvokeInternal` / `InvokeActionInternal`（均为 BlueprintNativeEvent）。
 - **`USigilUIActionFactory`**（数据资产）—— 持有实例化的 `PotentialActions`，回答 `FindAvailableUIActionsForData(Data)`。
-- **`USigilUIActionWidget`**（无视觉的 `UCommonUserWidget`）—— 调 `SetAssociatedData(Data)` 后，它会问 `ActionFactory` 拿可用操作、为每条注册 CommonUI 输入绑定、需要确认时先走确认弹窗，最后广播 `OnHandleUIAction`。
+- **`USigilUIActionWidget`**（无视觉的 `UCommonUserWidget`）—— 先调用 `SetAssociatedData(Data)`。已配置工厂时再调用 `RegisterActions()`，也可用 `RegisterActionsWithFactory(Factory)` 指定工厂并注册。更换或清空数据会解绑旧输入并取消待处理的确认。列表项回收时调用 `UnregisterActions()`。要求确认却没有可用弹窗时会阻止执行。组件在调用 `InvokeAction` 前检查 `CanInvoke`，这条路径不会广播 `OnHandleUIAction`。
 - 子系统还暴露底层绑定注册：`RegisterUIActionBindingForPlayer` / `UnregisterUIActionBindingForPlayer`（旧的 `RegisterUIActionBinding` / `UnregisterBinding` 已标记弃用），以及按玩家/Actor 共享的上下文对象（`USigilGameUIContext`，配套 `RegisterUIContextForPlayer` / `RegisterUIContextForActor` / `FindUIContextForPlayer` / `FindUIContextFromHandle` / `UnregisterUIContextForPlayer`）。
 
 ### UI 扩展点（UIExtension）

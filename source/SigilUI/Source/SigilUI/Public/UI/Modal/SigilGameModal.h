@@ -110,9 +110,12 @@ protected:
 	FSigilModalActionResultSignature OnModalActionCallback;
 
 	virtual void NativeOnActivated() override;
+	virtual void NativeDestruct() override;
 
 private:
+	void EndPendingModal();
 	/** Set when SetupModal failed; the widget closes itself with Unknown on activation. SetupModal 失败时置位；激活时以 Unknown 自关。 */
+	friend class USigilAsyncAction_ShowModel;
 	bool bSetupFailed{false};
 
 	/**

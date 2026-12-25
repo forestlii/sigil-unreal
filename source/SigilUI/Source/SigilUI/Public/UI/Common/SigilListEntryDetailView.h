@@ -97,6 +97,7 @@ protected:
 	 * Handle for streaming assets.
 	 * 流式加载资产的句柄。
 	 */
+	uint64 DataGeneration = 0;
 	TSharedPtr<FStreamableHandle> StreamingHandle;
 
 private:

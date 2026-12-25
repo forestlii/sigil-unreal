@@ -2,6 +2,7 @@
 
 #include "UI/Modal/SigilGameModal.h"
 
+#include "Async/Async.h"
 #include "CommonButtonBase.h"
 #include "CommonTextBlock.h"
 #include "Components/DynamicEntryBox.h"
@@ -21,7 +22,9 @@ USigilGameModalWidget::USigilGameModalWidget()
 
 bool USigilGameModalWidget::SetupModal(const USigilModalDefinition* ModalDefinition, FSigilModalActionResultSignature ModalActionCallback)
 {
-	OnModalActionCallback = ModalActionCallback;
+	// 容器可在上一份 Slate 释放前直接复用该实例。
+	EndPendingModal();
+	OnModalActionCallback = MoveTemp(ModalActionCallback);
 	bSetupFailed = false;
 
 	if (!ModalDefinition)
@@ -64,6 +67,12 @@ bool USigilGameModalWidget::SetupModal(const USigilModalDefinition* ModalDefinit
 		}
 	}
 
+	// 无动作定义允许蓝图自行提供操作。声明了按钮却全部创建失败则必须退出。
+	if (!ModalDefinition->ModalActions.IsEmpty() && EntryBox_Buttons->GetNumEntries() == 0)
+	{
+		bSetupFailed = true;
+		return false;
+	}
 	OnSetupModal(ModalDefinition);
 	return true;
 }
@@ -80,14 +89,37 @@ void USigilGameModalWidget::NativeOnActivated()
 	}
 }
 
+void USigilGameModalWidget::EndPendingModal()
+{
+	if (!OnModalActionCallback.IsBound()) return;
+	auto Callback = MoveTemp(OnModalActionCallback);
+	OnModalActionCallback.Unbind();
+	// 不在容器释放或复用实例的过程中重入原栈。
+	AsyncTask(ENamedThreads::GameThread, [Callback = MoveTemp(Callback)]() mutable
+	{
+		Callback.ExecuteIfBound(SigilGameModalActionTags::Unknown);
+	});
+}
+
+void USigilGameModalWidget::NativeDestruct()
+{
+	// 同层窗口遮盖只造成失活。外部退栈释放控件后，才终止未完成的等待。
+	EndPendingModal();
+	Super::NativeDestruct();
+}
+
 void USigilGameModalWidget::CloseModal(FGameplayTag ModalActionResult)
 {
+	// 失活时容器可能立即复用本实例，先摘下本次操作的回调。
+	auto Callback = MoveTemp(OnModalActionCallback);
+	OnModalActionCallback.Unbind();
 	DeactivateWidget();
-	OnModalActionCallback.ExecuteIfBound(ModalActionResult);
+	Callback.ExecuteIfBound(ModalActionResult);
 }
 
 void USigilGameModalWidget::KillModal()
 {
+	CloseModal(SigilGameModalActionTags::Unknown);
 }
 
 #undef LOCTEXT_NAMESPACE

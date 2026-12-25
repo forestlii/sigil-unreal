@@ -49,6 +49,13 @@ void USigilListEntryDetailView::SetListItemObject(UObject* InListItemObject)
 		return;
 	}
 
+	// 切换到空数据也要撤销旧加载，避免空白详情被迟到的结果覆盖。
+	const uint64 Expected = ++DataGeneration;
+	if (StreamingHandle.IsValid())
+	{
+		StreamingHandle->CancelHandle();
+		StreamingHandle.Reset();
+	}
 	CurrentListItemObject = InListItemObject;
 
 	if (Box_DetailSections)
@@ -70,11 +77,8 @@ void USigilListEntryDetailView::SetListItemObject(UObject* InListItemObject)
 				SectionClasses = SectionsBuilder->GatherDetailSections(InListItemObject);
 			}
 
-			if (StreamingHandle.IsValid())
-			{
-				StreamingHandle->CancelHandle();
-			}
 
+			if (Expected != DataGeneration) return;
 			bool bEverythingAlreadyLoaded = true;
 
 			TArray<FSoftObjectPath> SectionPaths;
@@ -89,6 +93,7 @@ void USigilListEntryDetailView::SetListItemObject(UObject* InListItemObject)
 			{
 				for (TSoftClassPtr<USigilListEntryDetailSection> SoftClassPtr : SectionClasses)
 				{
+					if (Expected != DataGeneration) return;
 					CreateDetailsExtension(InListItemObject, SoftClassPtr.Get());
 				}
 
@@ -100,16 +105,15 @@ void USigilListEntryDetailView::SetListItemObject(UObject* InListItemObject)
 
 				StreamingHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(
 					MoveTemp(SectionPaths),
-					FStreamableDelegate::CreateWeakLambda(this, [this, SettingPtr, SectionClasses]
-					                                      {
-						                                      for (TSoftClassPtr<USigilListEntryDetailSection> SoftClassPtr : SectionClasses)
-						                                      {
-							                                      CreateDetailsExtension(SettingPtr.Get(), SoftClassPtr.Get());
-						                                      }
-
-						                                      ExtensionWidgetPool.ReleaseInactiveSlateResources();
-					                                      }
-					));
+					FStreamableDelegate::CreateWeakLambda(this, [this, SettingPtr, SectionClasses, Expected]
+					{
+						for (auto SoftClassPtr : SectionClasses)
+						{
+							if (Expected != DataGeneration || !SettingPtr.IsValid() || CurrentListItemObject != SettingPtr.Get()) return;
+							CreateDetailsExtension(SettingPtr.Get(), SoftClassPtr.Get());
+						}
+						ExtensionWidgetPool.ReleaseInactiveSlateResources();
+					}));
 			}
 		}
 	}
@@ -124,9 +128,15 @@ void USigilListEntryDetailView::CreateDetailsExtension(UObject* InData, TSubclas
 {
 	if (InData && SectionClass)
 	{
+		const auto Expected = DataGeneration;
 		if (USigilListEntryDetailSection* Section = ExtensionWidgetPool.GetOrCreateInstance(SectionClass))
 		{
-			Section->SetListItemObject(InData);
+			if (Expected == DataGeneration) Section->SetListItemObject(InData);
+			if (Expected != DataGeneration)
+			{
+				ExtensionWidgetPool.Release(Section);
+				return;
+			}
 			UVerticalBoxSlot* ExtensionSlot = Box_DetailSections->AddChildToVerticalBox(Section);
 			ExtensionSlot->SetHorizontalAlignment(HAlign_Fill);
 		}

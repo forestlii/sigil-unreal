@@ -31,6 +31,7 @@ public:
 	static USigilAsyncAction_ShowModel* ShowModal(UObject* InWorldContextObject, TSoftClassPtr<USigilModalDefinition> ModalDefinition);
 
 	virtual void Activate() override;
+	virtual void Cancel() override;
 
 public:
 	UPROPERTY(BlueprintAssignable)
@@ -38,6 +39,8 @@ public:
 
 private:
 	void HandleModalAction(FGameplayTag ModalActionTag);
+	TWeakObjectPtr<USigilGameModalWidget> CurrentModal;
+	bool bFinished = false;
 
 
 	UPROPERTY(Transient)

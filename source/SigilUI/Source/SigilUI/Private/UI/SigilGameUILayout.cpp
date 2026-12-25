@@ -15,6 +15,31 @@ USigilGameUILayout::USigilGameUILayout(const FObjectInitializer& ObjectInitializ
 {
 }
 
+void USigilGameUILayout::CancelLayerLoads()
+{
+	// 只取消这次挂载发起的请求。即使重新挂回原布局，旧回调也不能插入页面。
+	++LayoutGeneration;
+	auto Pending = MoveTemp(PendingLoads);
+	for (const auto& Request : Pending)
+	{
+		if (auto Handle = Request.Pin()) Handle->CancelHandle();
+	}
+}
+
+void USigilGameUILayout::RemoveFromParent()
+{
+	TGuardValue<bool> Releasing(bReleasingLayout, true);
+	CancelLayerLoads();
+	Super::RemoveFromParent();
+}
+
+void USigilGameUILayout::NativeDestruct()
+{
+	TGuardValue<bool> Releasing(bReleasingLayout, true);
+	CancelLayerLoads();
+	Super::NativeDestruct();
+}
+
 void USigilGameUILayout::SetIsDormant(bool InDormant)
 {
 	if (bIsDormant != InDormant)

@@ -4,6 +4,7 @@
 
 #include "CommonActivatableWidget.h"
 #include "Engine/AssetManager.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/StreamableManager.h"
 #include "GameplayTagContainer.h"
 #include "SigilGameUIFunctionLibrary.h"
@@ -46,6 +47,7 @@ public:
 	 * 游戏UI布局的构造函数。
 	 */
 	USigilGameUILayout(const FObjectInitializer &ObjectInitializer);
+	virtual void RemoveFromParent() override;
 
 	/**
 	 * Sets the dormant state of the layout, limiting it to persistent actions.
@@ -91,30 +93,77 @@ public:
 	{
 		static_assert(TIsDerivedFrom<ActivatableWidgetT, UCommonActivatableWidget>::IsDerived, "Only CommonActivatableWidgets can be used here");
 
-		static FName NAME_PushingWidgetToLayer("PushingWidgetToLayer");
-		const FName SuspendInputToken = bSuspendInputUntilComplete ? USigilGameUIFunctionLibrary::SuspendInputForPlayer(GetOwningPlayer(), NAME_PushingWidgetToLayer) : NAME_None;
+		// 令牌属于发起加载时的本地玩家。即使布局先被释放，也要归还给原玩家。
+		const uint64 Expected = LayoutGeneration;
+		const TWeakObjectPtr<ULocalPlayer> Player = GetOwningLocalPlayer();
+		const TWeakObjectPtr<USigilGameUILayout> Layout = this;
+		const TWeakObjectPtr<UCommonActivatableWidgetContainerBase> Layer = GetLayerWidget(LayerName);
+		if (bReleasingLayout || !Player.IsValid() || ActivatableWidgetClass.IsNull())
+		{
+			StateFunc(ESigilAsyncWidgetLayerState::Canceled, nullptr);
+			return nullptr;
+		}
+		if (!Layer.IsValid())
+		{
+			// 保持原有约定，缺层时仍向旧调用者回传空的推入结果。
+			StateFunc(ESigilAsyncWidgetLayerState::AfterPush, nullptr);
+			return nullptr;
+		}
 
-		FStreamableManager &StreamableManager = UAssetManager::Get().GetStreamableManager();
-		TSharedPtr<FStreamableHandle> StreamingHandle = StreamableManager.RequestAsyncLoad(ActivatableWidgetClass.ToSoftObjectPath(), FStreamableDelegate::CreateWeakLambda(this,
-																																											[this, LayerName, ActivatableWidgetClass, StateFunc, SuspendInputToken]()
-																																											{
-																																												USigilGameUIFunctionLibrary::ResumeInputForPlayer(GetOwningPlayer(), SuspendInputToken);
+		const FName Token = bSuspendInputUntilComplete
+			? USigilGameUIFunctionLibrary::SuspendInputForPlayer(Player.Get(), TEXT("PushingWidgetToLayer")) : NAME_None;
+		auto Completed = MakeShared<bool>(false);
+		auto BeginFinish = [Player, Token, Completed]()
+		{
+			if (*Completed) return false;
+			*Completed = true;
+			if (Player.IsValid() && !Token.IsNone()) USigilGameUIFunctionLibrary::ResumeInputForPlayer(Player.Get(), Token);
+			return true;
+		};
+		auto Cancel = [BeginFinish, StateFunc]()
+		{
+			if (BeginFinish()) StateFunc(ESigilAsyncWidgetLayerState::Canceled, nullptr);
+		};
+		auto IsCurrent = [Layout, Player, Layer, LayerName, Expected]()
+		{
+			auto* Root = Layout.Get();
+			return Root && Player.IsValid() && Layer.IsValid() && !Root->bReleasingLayout &&
+				Root->LayoutGeneration == Expected && Root->GetOwningLocalPlayer() == Player.Get() &&
+				Root->GetLayerWidget(LayerName) == Layer.Get();
+		};
 
-																																												ActivatableWidgetT *Widget = PushWidgetToLayerStack<ActivatableWidgetT>(
-																																													LayerName, ActivatableWidgetClass.Get(), [StateFunc](ActivatableWidgetT &WidgetToInit)
-																																													{ StateFunc(ESigilAsyncWidgetLayerState::Initialize, &WidgetToInit); });
-
-																																												StateFunc(ESigilAsyncWidgetLayerState::AfterPush, Widget);
-																																											}));
-
-		// Setup a cancel delegate to resume input if the operation is canceled.
-		StreamingHandle->BindCancelDelegate(FStreamableDelegate::CreateWeakLambda(this,
-																				  [this, StateFunc, SuspendInputToken]()
-																				  {
-																					  USigilGameUIFunctionLibrary::ResumeInputForPlayer(GetOwningPlayer(), SuspendInputToken);
-																					  StateFunc(ESigilAsyncWidgetLayerState::Canceled, nullptr);
-																				  }));
-
+		FStreamableAsyncLoadParams Params;
+		Params.TargetsToStream.Add(ActivatableWidgetClass.ToSoftObjectPath());
+		Params.OnCancel = FStreamableDelegateWithHandle::CreateLambda([Cancel](TSharedPtr<FStreamableHandle>) { Cancel(); });
+		Params.OnComplete = FStreamableDelegateWithHandle::CreateLambda(
+			[Layout, Layer, LayerName, ActivatableWidgetClass, StateFunc, BeginFinish, IsCurrent](TSharedPtr<FStreamableHandle>)
+			{
+				if (!BeginFinish()) return;
+				if (!IsCurrent())
+				{
+					StateFunc(ESigilAsyncWidgetLayerState::Canceled, nullptr);
+					return;
+				}
+				auto* Class = ActivatableWidgetClass.Get();
+				if (!Class || !Class->IsChildOf(ActivatableWidgetT::StaticClass()) || Class->HasAnyClassFlags(CLASS_Abstract | CLASS_Deprecated))
+				{
+					StateFunc(ESigilAsyncWidgetLayerState::AfterPush, nullptr);
+					return;
+				}
+				auto* Widget = Layout->PushWidgetToLayerStack<ActivatableWidgetT>(LayerName, Class,
+					[StateFunc](ActivatableWidgetT& Page) { StateFunc(ESigilAsyncWidgetLayerState::Initialize, &Page); });
+				if (!IsCurrent())
+				{
+					if (Widget && Layer.IsValid() && Layer->GetWidgetList().Contains(Widget)) Layer->RemoveWidget(*Widget);
+					StateFunc(ESigilAsyncWidgetLayerState::Canceled, nullptr);
+					return;
+				}
+				StateFunc(ESigilAsyncWidgetLayerState::AfterPush, Widget && Layer->GetWidgetList().Contains(Widget) ? Widget : nullptr);
+			});
+		PendingLoads.RemoveAll([](const TWeakPtr<FStreamableHandle>& Handle) { return !Handle.IsValid(); });
+		auto StreamingHandle = UAssetManager::Get().GetStreamableManager().RequestAsyncLoad(MoveTemp(Params));
+		if (!StreamingHandle.IsValid()) Cancel();
+		else if (!*Completed) PendingLoads.Add(StreamingHandle);
 		return StreamingHandle;
 	}
 
@@ -168,6 +217,8 @@ public:
 	UCommonActivatableWidgetContainerBase *GetLayerWidget(FGameplayTag LayerName);
 
 protected:
+	virtual void NativeDestruct() override;
+
 	/**
 	 * Registers a layer for pushing widgets.
 	 * 注册一个用于推送控件的层。
@@ -192,6 +243,11 @@ protected:
 	void OnWidgetStackTransitioning(UCommonActivatableWidgetContainerBase *Widget, bool bIsTransitioning);
 
 private:
+	void CancelLayerLoads();
+	uint64 LayoutGeneration = 0;
+	bool bReleasingLayout = false;
+	TArray<TWeakPtr<FStreamableHandle>> PendingLoads;
+
 	/**
 	 * Indicates if the layout is dormant.
 	 * 指示布局是否休眠。

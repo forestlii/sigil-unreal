@@ -119,8 +119,7 @@ void USigilAsyncAction_PushContentToUILayer::Activate()
 					                                                                                    break;
 				                                                                                    }
 			                                                                                    }
-			                                                                                    SetReadyToDestroy();
-		                                                                                    });
+			});
 	}
 	else
 	{

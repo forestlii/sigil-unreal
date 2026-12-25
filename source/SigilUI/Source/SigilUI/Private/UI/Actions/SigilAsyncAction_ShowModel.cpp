@@ -55,6 +55,7 @@ USigilAsyncAction_ShowModel* USigilAsyncAction_ShowModel::ShowModal(UObject* InW
 
 void USigilAsyncAction_ShowModel::Activate()
 {
+	if (bFinished || CurrentModal.IsValid()) return;
 	if (WorldContextObject && !TargetPlayerController)
 	{
 		if (UUserWidget* UserWidget = Cast<UUserWidget>(WorldContextObject))
@@ -80,21 +81,48 @@ void USigilAsyncAction_ShowModel::Activate()
 		{
 			FSigilModalActionResultSignature ResultCallback = FSigilModalActionResultSignature::CreateUObject(this, &USigilAsyncAction_ShowModel::HandleModalAction);
 			const USigilModalDefinition* TempDescriptor = ModalDefinition;
-			Layout->PushWidgetToLayerStack<USigilGameModalWidget>(SigilGameUILayerTags::Modal, ModalWidgetClass, [TempDescriptor, ResultCallback](USigilGameModalWidget& ModalInstance)
+			auto* Pushed = Layout->PushWidgetToLayerStack<USigilGameModalWidget>(SigilGameUILayerTags::Modal, ModalWidgetClass, [this, TempDescriptor, ResultCallback](USigilGameModalWidget& ModalInstance)
 			{
+				CurrentModal = &ModalInstance;
 				ModalInstance.SetupModal(TempDescriptor, ResultCallback);
 			});
-			return;
+			if (Pushed) return;
 		}
 	}
 
-	// If we couldn't make the confirmation, just handle an unknown result and broadcast nothing
+	// 弹窗未能入栈时，也必须结束等待。
 	HandleModalAction(SigilGameModalActionTags::Unknown);
 }
 
 
+void USigilAsyncAction_ShowModel::Cancel()
+{
+	if (bFinished) return;
+	bFinished = true;
+	auto* Modal = CurrentModal.Get();
+	CurrentModal.Reset();
+	// 只有仍然绑定本次任务的弹窗才能撤回，避免误关被复用的实例。
+	if (Modal && Modal->OnModalActionCallback.IsBoundToObject(this))
+	{
+		Modal->OnModalActionCallback.Unbind();
+		if (!Modal->IsActivated())
+		{
+			if (auto* Layout = USigilGameUIFunctionLibrary::GetGameUILayoutForPlayer(TargetPlayerController))
+			{
+				if (auto* Layer = Layout->GetLayerWidget(SigilGameUILayerTags::Modal);
+					Layer && Layer->GetWidgetList().Contains(Modal)) Layer->RemoveWidget(*Modal);
+			}
+		}
+		else Modal->KillModal();
+	}
+	Super::Cancel();
+}
+
 void USigilAsyncAction_ShowModel::HandleModalAction(FGameplayTag ModalActionTag)
 {
+	if (bFinished) return;
+	bFinished = true;
+	CurrentModal.Reset();
 	OnModalAction.Broadcast(ModalActionTag);
 	SetReadyToDestroy();
 }

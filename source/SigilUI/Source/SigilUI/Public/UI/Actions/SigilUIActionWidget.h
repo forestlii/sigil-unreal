@@ -15,7 +15,7 @@ class USigilUIActionFactory;
 /**
  * A widget which can associate data with register ui action dynamically based on passed-in data.
  * @attention There's no visual for this widget.
- * 此Widget可以关联一个数据，并为其自动注册可用的输入事件。
+ * 先关联数据，再显式注册可用动作。更换或清空数据会解绑旧动作并取消待确认的操作。
  */
 UCLASS(ClassGroup = GUIS, meta=(Category="Generic UI System"), AutoExpandCategories=("GUIS"))
 class SIGILUI_API USigilUIActionWidget : public UCommonUserWidget
@@ -68,6 +68,8 @@ protected:
 	FSigilHandleUIActionSignature OnHandleUIAction;
 
 private:
+	uint64 BindingGeneration = 0;
+	void InvokeIfCurrent(const USigilUIAction* Action);
 	TArray<FUIActionBindingHandle> ActionBindings;
 
 	UPROPERTY()

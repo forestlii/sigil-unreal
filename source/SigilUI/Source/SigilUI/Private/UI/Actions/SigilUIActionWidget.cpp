@@ -11,11 +11,12 @@
 
 void USigilUIActionWidget::SetAssociatedData(UObject* Data)
 {
-	if (Data == nullptr)
+	// 绑定新的条目时旧操作和确认结果失效。
+	if (!Data || AssociatedData.Get() != Data)
 	{
+		AssociatedData = Data;
 		UnregisterActions();
 	}
-	AssociatedData = Data;
 }
 
 void USigilUIActionWidget::RegisterActions()
@@ -30,20 +31,22 @@ void USigilUIActionWidget::RegisterActions()
 		return;
 	}
 
-	TArray<USigilUIAction*> Actions = ActionFactory->FindAvailableUIActionsForData(AssociatedData.Get());
-
+	UnregisterActions();
+	const auto Source = AssociatedData;
+	const auto Expected = BindingGeneration;
+	if (!Source.IsValid() || !IsValid(ActionFactory)) return;
+	TArray<USigilUIAction*> Actions = ActionFactory->FindAvailableUIActionsForData(Source.Get());
 	for (const USigilUIAction* Action : Actions)
 	{
-		if (Action->CanInvoke(AssociatedData.Get(), GetOwningPlayer()))
-		{
-			FBindUIActionArgs BindArgs(Action->GetInputActionData(), Action->GetShouldDisplayInActionBar(),
-			                           FSimpleDelegate::CreateLambda([this,Action]()
-			                           {
-				                           HandleUIAction(Action);
-			                           }));
-
-			ActionBindings.Add(RegisterUIActionBinding(BindArgs));
-		}
+		if (!Source.IsValid() || BindingGeneration != Expected) return;
+		if (!IsValid(Action) || !Action->CanInvoke(Source.Get(), GetOwningPlayer())) continue;
+		if (!Source.IsValid() || !IsValid(Action) || BindingGeneration != Expected) return;
+		FBindUIActionArgs BindArgs(Action->GetInputActionData(), Action->GetShouldDisplayInActionBar(),
+			FSimpleDelegate::CreateWeakLambda(this, [this, Expected, WeakAction = MakeWeakObjectPtr(Action)]()
+			{
+				if (Expected == BindingGeneration && WeakAction.IsValid()) HandleUIAction(WeakAction.Get());
+			}));
+		ActionBindings.Add(RegisterUIActionBinding(BindArgs));
 	}
 }
 
@@ -70,6 +73,7 @@ void USigilUIActionWidget::RegisterActionsWithFactory(TSoftObjectPtr<USigilUIAct
 
 void USigilUIActionWidget::UnregisterActions()
 {
+	++BindingGeneration;
 	for (FUIActionBindingHandle& ActionBinding : ActionBindings)
 	{
 		ActionBinding.Unregister();
@@ -81,13 +85,15 @@ void USigilUIActionWidget::UnregisterActions()
 
 void USigilUIActionWidget::CancelAction()
 {
-	if (ModalTask)
-	{
-		ModalTask->OnModalAction.RemoveDynamic(this, &ThisClass::HandleModalAction);
-		ModalTask->Cancel();
-		ModalTask = nullptr;
-	}
+	// 先清掉成员，关闭弹窗期间触发的回调可以安全发起下一次操作。
+	auto* Pending = ModalTask.Get();
+	ModalTask = nullptr;
 	CurrentAction = nullptr;
+	if (Pending)
+	{
+		Pending->OnModalAction.RemoveDynamic(this, &ThisClass::HandleModalAction);
+		Pending->Cancel();
+	}
 }
 
 #if WITH_EDITOR
@@ -97,47 +103,53 @@ const FText USigilUIActionWidget::GetPaletteCategory()
 }
 #endif
 
+void USigilUIActionWidget::InvokeIfCurrent(const USigilUIAction* Action)
+{
+	const uint64 Expected = BindingGeneration;
+	const auto Source = AssociatedData;
+	const auto Owner = MakeWeakObjectPtr(GetOwningPlayer());
+	if (!IsValid(Action) || !Source.IsValid() || !Action->CanInvoke(Source.Get(), Owner.Get())) return;
+	if (Expected == BindingGeneration && Source.IsValid() && IsValid(Action) && Owner.Get() == GetOwningPlayer())
+	{
+		Action->InvokeAction(Source.Get(), Owner.Get());
+	}
+}
+
 void USigilUIActionWidget::HandleUIAction(const USigilUIAction* Action)
 {
-	if (ModalTask && ModalTask->IsActive())
+	if (ModalTask || !AssociatedData.IsValid() || !IsValid(Action)) return;
+	if (!Action->GetRequiresConfirmation())
 	{
+		InvokeIfCurrent(Action);
 		return;
 	}
-	if (AssociatedData.IsValid())
+
+	const uint64 Expected = BindingGeneration;
+	auto* Pending = USigilAsyncAction_ShowModel::ShowModal(this, Action->GetConfirmationModalClass());
+	if (!Pending)
 	{
-		if (Action->GetRequiresConfirmation() && !Action->GetConfirmationModalClass().IsNull())
-		{
-			ModalTask = USigilAsyncAction_ShowModel::ShowModal(GetWorld(), Action->GetConfirmationModalClass());
-			if (!ModalTask)
-			{
-				// Confirmation modal could not be created (bad soft class / widget): fail closed, do not invoke the action.
-				UE_LOG(LogSigilUI, Error, TEXT("[%s] could not create the confirmation modal for action '%s'; the action was not invoked."), *GetName(), *Action->GetActionID().ToString());
-				return;
-			}
-			CurrentAction = Action;
-			ModalTask->OnModalAction.AddDynamic(this, &ThisClass::HandleModalAction);
-			ModalTask->Activate();
-		}
-		else
-		{
-			if (Action->CanInvoke(AssociatedData.Get(), GetOwningPlayer()))
-			{
-				Action->InvokeAction(AssociatedData.Get(), GetOwningPlayer());
-			}
-		}
+		UE_LOG(LogSigilUI, Warning, TEXT("[%s] Missing confirmation UI for '%s', did not invoke action."), *GetName(), *Action->GetActionID().ToString());
+		return;
 	}
+	if (Expected != BindingGeneration || !AssociatedData.IsValid() || ModalTask)
+	{
+		Pending->Cancel();
+		return;
+	}
+	CurrentAction = Action;
+	ModalTask = Pending;
+	Pending->OnModalAction.AddDynamic(this, &ThisClass::HandleModalAction);
+	Pending->Activate();
 }
 
 void USigilUIActionWidget::HandleModalAction(FGameplayTag ActionTag)
 {
+	const auto* Action = CurrentAction.Get();
+	if (ModalTask) ModalTask->OnModalAction.RemoveDynamic(this, &ThisClass::HandleModalAction);
+	ModalTask = nullptr;
+	CurrentAction = nullptr;
 	if (ActionTag == SigilGameModalActionTags::Yes || ActionTag == SigilGameModalActionTags::Ok)
 	{
-		if (CurrentAction && CurrentAction->CanInvoke(AssociatedData.Get(), GetOwningPlayer()))
-		{
-			CurrentAction->InvokeAction(AssociatedData.Get(), GetOwningPlayer());
-		}
+		InvokeIfCurrent(Action);
 	}
-
-	// Any other result (No / Cancel / Unknown) just cancels; always clear the pending action and task.
-	CancelAction();
 }
